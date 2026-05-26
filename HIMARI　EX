@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>100階層の死にゲー - 課金・広告搭載版 Ver3.0</title>
+    <style>
+        body { font-family: sans-serif; background: #0d0d1a; color: #fff; padding: 20px; text-align: center; overflow-x: hidden; }
+        
+        /* 画面揺れ演出 */
+        @keyframes shake {
+            0% { transform: translate(1px, 1px) rotate(0deg); }
+            10% { transform: translate(-1px, -2px) rotate(-1deg); }
+            20% { transform: translate(-3px, 0px) rotate(1deg); }
+            30% { transform: translate(3px, 2px) rotate(0deg); }
+            40% { transform: translate(1px, -1px) rotate(1deg); }
+            50% { transform: translate(-1px, 2px) rotate(-1deg); }
+            60% { transform: translate(-3px, 1px) rotate(0deg); }
+            70% { transform: translate(3px, 1px) rotate(-1deg); }
+            80% { transform: translate(-1px, -1px) rotate(1deg); }
+            100% { transform: translate(1px, -2px) rotate(-1deg); }
+        }
+        .apply-shake { animation: shake 0.2s 1; }
+        @keyframes hypershake {
+            0% { transform: translate(3px, 3px) rotate(0deg); }
+            10% { transform: translate(-3px, -5px) rotate(-3deg); }
+            20% { transform: translate(-6px, 0px) rotate(3deg); }
+            30% { transform: translate(6px, 4px) rotate(0deg); }
+            40% { transform: translate(3px, -3px) rotate(3deg); }
+            50% { transform: translate(-3px, 5px) rotate(-3deg); }
+            60% { transform: translate(-6px, 2px) rotate(0deg); }
+            70% { transform: translate(6px, 2px) rotate(-3deg); }
+            80% { transform: translate(-3px, -3px) rotate(3deg); }
+            100% { transform: translate(3px, -5px) rotate(-3deg); }
+        }
+        .apply-hyper-shake { animation: hypershake 0.4s 1; }
+
+        /* プログレスバー */
+        .progress-container { background: #222; width: 100%; height: 8px; border-radius: 4px; margin-bottom: 15px; overflow: hidden; border: 1px solid #444; }
+        .progress-bar { background: linear-gradient(90deg, #ff4757, #ffa502); height: 100%; width: 0%; transition: width 0.4s ease; }
+
+        .box { border: 2px solid #3d3d5c; padding: 15px; margin-bottom: 20px; background: #141424; border-radius: 8px; box-shadow: 0 0 15px rgba(0,0,0,0.5); }
+        .floor { font-size: 24px; color: #ff4757; font-weight: bold; text-shadow: 0 0 10px rgba(255,71,87,0.5); }
+        .enemy { font-size: 20px; color: #ffa502; margin: 10px 0; font-weight: bold;}
+        
+        .log { height: 160px; overflow-y: scroll; background: #05050a; padding: 10px; text-align: left; font-size: 14px; border-radius: 4px; margin-bottom: 20px; border: 1px solid #2a2a40; }
+        .log-cry { color: #51e1ed; font-weight: bold; font-style: italic; margin-right: 5px; }
+        .hyper-text { color: #ff4757; font-size: 18px; font-weight: bold; animation: pulse 0.5s infinite alternate; display: block; margin: 5px 0; text-shadow: 0 0 8px #ff4757; }
+        @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.03); } }
+        
+        .skill-list { display: flex; flex-direction: column; gap: 10px; max-height: 180px; overflow-y: scroll; padding: 5px; border: 1px solid #2a2a40; }
+        .status-row { display: flex; justify-content: space-between; align-items: center; margin: 10px 0; padding: 5px 20px; background: #1f1f38; border-radius: 5px; }
+        .status-val { font-size: 20px; font-weight: bold; width: 40px; }
+        
+        button { background: #ff4757; color: white; border: none; padding: 12px; font-size: 16px; border-radius: 5px; cursor: pointer; transition: all 0.2s; box-shadow: 0 3px 0 #b3303c; }
+        button:hover:not(:disabled) { background: #ff6b81; transform: translateY(-1px); }
+        button:active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
+        button:disabled { background: #444; color: #888; cursor: not-allowed; box-shadow: none; }
+        
+        .btn-sm { padding: 5px 15px; font-size: 18px; background: #2ed573; box-shadow: 0 3px 0 #219653; }
+        .btn-sm:hover:not(:disabled) { background: #56df8a; }
+        
+        .job-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px; }
+        .job-btn { background: #341f97; font-size: 18px; padding: 15px; box-shadow: 0 4px 0 #221361; }
+        .job-btn:hover { background: #5f27cd; }
+        
+        /* 【新規】課金・ショップ関連スタイル */
+        .currency-bar { display: flex; justify-content: space-around; background: #222; padding: 8px; border-radius: 6px; margin-bottom: 15px; font-size: 14px; border: 1px solid #444; }
+        .shop-grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 10px; text-align: left; }
+        .shop-item { background: #1e1e30; border: 1px solid #444; padding: 10px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; }
+        .shop-item-info { font-size: 13px; color: #ccc; }
+        .shop-item-title { font-weight: bold; color: #fff; font-size: 15px; }
+        .btn-shop { background: #ffa502; box-shadow: 0 3px 0 #b37400; font-size: 14px; padding: 6px 12px; color: #000; font-weight: bold; }
+        .btn-shop:hover { background: #ffb936; }
+        .premium-badge { background: linear-gradient(45deg, #ffd700, #ff8c00); color: #000; padding: 2px 6px; border-radius: 4px; font-weight: bold; font-size: 11px; }
+
+        /* 【新規】広告視聴モーダル */
+        #ad-modal {
+            display: none; position: fixed; top:0; left:0; width:100%; height:100%;
+            background: rgba(0,0,0,0.95); z-index: 200;
+            flex-direction: column; justify-content: center; align-items: center;
+        }
+        .ad-box { width: 80%; max-width: 400px; background: #fff; color: #000; padding: 30px; border-radius: 10px; text-align: center; box-shadow: 0 0 20px rgba(255,255,255,0.2); }
+
+        .hall-of-fame { background: linear-gradient(45deg, #ffd700, #b8860b); border: 2px solid #ffd700; padding: 10px; margin-top: 20px; border-radius: 8px; color: #000; font-weight: bold; }
+        .fame-item { background: rgba(0,0,0,0.8); margin: 5px 0; padding: 8px; border-radius: 4px; font-size: 14px; color: #ffd700; text-align: left; }
+        input[type="text"] { padding: 10px; font-size: 16px; width: 80%; max-width: 300px; margin-bottom: 10px; border-radius: 4px; border: 1px solid #ccc; background: #fff; color: #000;}
+        
+        .tabs { display: flex; justify-content: center; gap: 5px; margin-bottom: 15px; }
+        .tab-btn { background: #2a2a40; padding: 8px 10px; font-size: 12px; box-shadow: none; flex: 1; }
+        .tab-btn.active { background: #2ed573; box-shadow: 0 2px 0 #219653; }
+        
+        .col-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 5px; max-height: 120px; overflow-y: scroll; padding: 10px; background: #05050a; border-radius: 5px; }
+        .col-item { padding: 8px 0; font-size: 11px; background: #1f1f38; border-radius: 4px; color: #aaa; border: 1px solid #444; }
+        .col-item.unlocked { background: #222; color: #ffa502; border-color: #ffa502; font-weight: bold; }
+        .col-item.unlocked.is-hidden { color: #ff4757; border-color: #ff4757; }
+        
+        .resume-box { background: #1e3799; border: 2px solid #4a69bd; padding: 15px; margin-bottom: 15px; border-radius: 8px; display: none; }
+
+        #gameover-screen {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(20, 3, 3, 0.96); z-index: 100;
+            flex-direction: column; justify-content: center; align-items: center;
+            color: #fff; text-shadow: 2px 2px 4px #000; padding: 20px; box-sizing: border-box;
+        }
+        .go-title { font-size: 52px; font-weight: bold; color: #000; margin-bottom: 15px; -webkit-text-stroke: 2px #fff; }
+        .go-reason { font-size: 16px; margin-bottom: 25px; color: #ffcbd1; font-style: italic; }
+        .result-box { background: rgba(0,0,0,0.8); padding: 15px 30px; border-radius: 8px; margin-bottom: 20px; border: 2px solid #ff4757; min-width: 290px; }
+    </style>
+</head>
+<body id="main-body">
+
+    <div id="ad-modal">
+        <div class="ad-box">
+            <h3 style="margin-top: 0; color: #333;">📺 スポンサー動画広告</h3>
+            <div style="background: #000; color: #fff; height: 150px; display: flex; justify-content: center; align-items: center; font-weight: bold; margin-bottom: 15px; border-radius: 6px;">
+                【話題沸騰】パズルを解いて脱出せよ！
+            </div>
+            <p style="font-size: 14px; color: #666; margin-bottom: 5px;">報酬獲得（コンティニュー）まであと...</p>
+            <div id="ad-timer" style="font-size: 32px; font-weight: bold; color: #ff4757;">5</div>
+        </div>
+    </div>
+
+    <div id="gameover-screen">
+        <div class="go-title">冒険の終わり</div>
+        
+        <div class="result-box">
+            <div style="font-size: 11px; color: #aaa; letter-spacing: 2px;">- 最終戦績 -</div>
+            <div style="font-size: 26px; color: #ff4757; font-weight: bold; margin: 5px 0;">到達階層：第 <span id="go-floor-display">1</span> 階層</div>
+            <div id="go-rank-display" style="font-size: 16px; color: #ffd700; font-weight: bold; margin-top: 10px; background: rgba(255,215,0,0.1); padding: 6px; border-radius: 4px;"></div>
+            <div style="font-size: 13px; color: #ffa502; margin-top: 10px; border-top: 1px solid #444; padding-top: 5px;">
+                現在の図鑑達成率：<span id="go-col-count">0</span>/200 (<span id="go-col-percent">0</span>%)
+            </div>
+        </div>
+
+        <div id="go-reason-display" class="go-reason">ここに死因が表示されます</div>
+        
+        <div style="display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 300px; margin-bottom: 20px;">
+            <button id="btn-ad-continue" onclick="watchAdContinue()" style="background: #2ed573; box-shadow: 0 4px 0 #219653; font-size: 18px; padding: 12px;">
+                📺 広告を見て復活する <span style="font-size: 12px; display: block; color: #dfffee;">(この階層の最初から再開・1回のみ)</span>
+            </button>
+            <button onclick="respawn()" style="background: #444; color: #ccc; border: 1px solid #666; font-size: 16px; padding: 10px; box-shadow: none;">
+                諦めてタイトルへ戻る
+            </button>
+        </div>
+    </div>
+
+    <div class="currency-bar">
+        <div>💎 暗黒ダイヤ: <span id="global-diamonds" style="color: #ffa502; font-weight: bold;">0</span> 個</div>
+        <div id="premium-status"><span style="color: #888;">通常アカウント</span></div>
+    </div>
+
+    <div id="job-screen" class="box">
+        <div id="resume-area" class="resume-box">
+            <p style="margin: 0 0 10px 0; font-weight: bold; color: #00cecb;">⏳ 前回の冒険データが残っています</p>
+            <button onclick="resumeGame()" style="background: #00cecb; color: #fff; width: 100%; font-weight: bold; box-shadow: none;">前回の続きから再開（第 <span id="resume-floor">1</span> 階層）</button>
+        </div>
+
+        <h2>職業選択</h2>
+        <div class="job-grid">
+            <button class="job-btn" onclick="selectJob('戦士')">⚔️ 戦士</button>
+            <button class="job-btn" onclick="selectJob('魔法使い')">🔮 魔法使い</button>
+            <button class="job-btn" onclick="selectJob('遊び人')">🎉 遊び人</button>
+            <button class="job-btn" onclick="selectJob('盗賊')">👥 盗賊</button>
+            <button class="job-btn" onclick="selectJob('海賊')">🏴‍☠️ 海賊</button>
+            <button class="job-btn" onclick="selectJob('ギャンブラー')">🎲 ギャンブラー</button>
+        </div>
+        
+        <div class="box" style="margin-top: 20px; background: #0b0b14; padding: 10px;">
+            <div class="tabs">
+                <button class="tab-btn active" id="tab-shop" onclick="switchMainTab('shop')">🛒 課金ショップ</button>
+                <button class="tab-btn" id="tab-normal" onclick="switchMainTab('normal')">📖 表図鑑</button>
+                <button class="tab-btn" id="tab-hidden" onclick="switchMainTab('hidden')">💀 裏図鑑</button>
+            </div>
+            
+            <div id="shop-panel" class="shop-grid">
+                <div class="shop-item">
+                    <div class="shop-item-info">
+                        <div class="shop-item-title">💎 暗黒ダイヤ×50個【購入】</div>
+                        <div style="color: #2ed573; font-weight: bold;">価格：¥0 (疑似課金)</div>
+                    </div>
+                    <button class="btn-shop" onclick="buyDiamonds()">購入する</button>
+                </div>
+                <div class="shop-item">
+                    <div class="shop-item-info">
+                        <div class="shop-item-title">🔥 初期能力ポイント+50ブースト</div>
+                        <div>塔に挑む際の追加ポイントが増加します</div>
+                        <div style="color: #ffa502;">必要: 💎 10個</div>
+                    </div>
+                    <button class="btn-shop" onclick="buyItem('boost')">有効化</button>
+                </div>
+                <div class="shop-item">
+                    <div class="shop-item-info">
+                        <div class="shop-item-title">🎫 100階層・守護神の裏口パス</div>
+                        <div>所持すると、守護神の合格条件を1つ無視</div>
+                        <div style="color: #ffa502;">必要: 💎 50個</div>
+                    </div>
+                    <button class="btn-shop" onclick="buyItem('pass')">購入</button>
+                </div>
+                <div class="shop-item">
+                    <div class="shop-item-info">
+                        <div class="shop-item-title">👑 プレミアムパス（広告削除）</div>
+                        <div>復活時の5秒広告が即スキップ＋ダイヤ100個</div>
+                        <div style="color: #2ed573; font-weight: bold;">価格：¥1,200 (疑似)</div>
+                    </div>
+                    <button class="btn-shop" onclick="buyPremium()">加入</button>
+                </div>
+            </div>
+
+            <div id="collection-panel" style="display: none;">
+                <h4 style="margin: 5px 0;">解放数: <span id="col-count">0</span>/200</h4>
+                <div id="collection-container" class="col-grid"></div>
+            </div>
+        </div>
+
+        <div class="hall-of-fame">
+            <h3 style="margin: 5px 0;">👑 歴代のクリア達成者</h3>
+            <div id="fame-list">（まだ達成者は存在しません）</div>
+        </div>
+    </div>
+
+    <div id="setup-screen" class="box" style="display: none;">
+        <h2>キャラクター作成 (<span id="selected-job-name"></span>)</h2>
+        <p>能力値に追加ポイントを振ってください。</p>
+        <h3 style="color: #ffa502;">残りポイント: <span id="rem-points">100</span></h3>
+        
+        <div class="status-row"><span>力 (STR)</span><button class="btn-sm" onclick="changeStat('str', -5)">-</button><span id="val-str" class="status-val">0</span><button class="btn-sm" onclick="changeStat('str', 5)">+</button></div>
+        <div class="status-row"><span>防 (DEF)</span><button class="btn-sm" onclick="changeStat('def', -5)">-</button><span id="val-def" class="status-val">0</span><button class="btn-sm" onclick="changeStat('def', 5)">+</button></div>
+        <div class="status-row"><span>魔 (MAG)</span><button class="btn-sm" onclick="changeStat('mag', -5)">-</button><span id="val-mag" class="status-val">0</span><button class="btn-sm" onclick="changeStat('mag', 5)">+</button></div>
+        <div class="status-row"><span>速 (SPD)</span><button class="btn-sm" onclick="changeStat('spd', -5)">-</button><span id="val-spd" class="status-val">0</span><button class="btn-sm" onclick="changeStat('spd', 5)">+</button></div>
+        <div class="status-row"><span>技 (TEC)</span><button class="btn-sm" onclick="changeStat('tec', -5)">-</button><span id="val-tec" class="status-val">0</span><button class="btn-sm" onclick="changeStat('tec', 5)">+</button></div>
+        <div class="status-row"><span>運 (LUK)</span><button class="btn-sm" onclick="changeStat('luk', -5)">-</button><span id="val-luk" class="status-val">0</span><button class="btn-sm" onclick="changeStat('luk', 5)">+</button></div>
+        
+        <div style="display: flex; gap: 10px; margin-top: 15px;">
+            <button onclick="backToJob()" style="background: #555; width: 30%; box-shadow: none;">戻る</button>
+            <button id="start-btn" onclick="startGame()" disabled style="width: 70%;">この能力で塔に挑む</button>
+        </div>
+    </div>
+
+    <div id="game-screen" style="display: none;">
+        <div class="progress-container">
+            <div id="progress-bar" class="progress-bar"></div>
+        </div>
+
+        <div id="battle-header" class="box">
+            <div id="floor-display" class="floor">第 1 階層</div>
+            <div id="enemy-display" class="enemy">敵: スライム</div>
+            <div style="display: flex; justify-content: space-between; padding: 0 10px; font-size: 14px; color: #ccc;">
+                <span id="turn-display">ターン: 1</span>
+                <span id="combo-display" style="color: #2ed573; font-weight: bold;"></span>
+            </div>
+        </div>
+
+        <div class="box">
+            <div id="log-display" class="log"></div>
+        </div>
+
+        <div id="chest-area" class="box" style="display: none;">
+            <p style="color: #ff9f43; font-weight: bold; font-size: 18px;">🎁 宝箱を発見した！</p>
+            <button style="background: #ff9f43; box-shadow: 0 3px 0 #b36b24;" onclick="openChest()">宝箱を開ける</button>
+        </div>
+
+        <div id="action-area" class="box">
+            <div id="skill-buttons" class="skill-list"></div>
+        </div>
+    </div>
+
+    <div id="clear-screen" class="box" style="display: none; border-color: #ffd700; background: rgba(0,0,0,0.9);">
+        <h1 style="color: #ffd700; font-size: 32px; text-shadow: 0 0 10px #ffd700;">🏆 100階層完全クリア！ 🏆</h1>
+        <p>世界の理を解き明かしました！真の覇者として歴史に名を刻んでください！</p>
+        <div style="margin: 20px 0;">
+            <input type="text" id="player-name" placeholder="名前を入力（10文字まで）" maxlength="10"><br>
+            <button onclick="registerFame()" style="background: #ffd700; color: #000; font-weight: bold; width: 80%; max-width: 300px; box-shadow: 0 3px 0 #b8860b;">殿堂入りを登録する</button>
+        </div>
+    </div>
+
+    <script>
+        // サウンドシンセサイザー
+        let audioCtx = null;
+        function initAudio() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function playSE(type) {
+            try {
+                if (!audioCtx) return;
+                const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+                osc.connect(gain); gain.connect(audioCtx.destination); const now = audioCtx.currentTime;
+                if (type === 'click') {
+                    osc.type = 'sine'; osc.frequency.setValueAtTime(500, now);
+                    gain.gain.setValueAtTime(0.05, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+                    osc.start(now); osc.stop(now + 0.05);
+                } else if (type === 'hit') {
+                    osc.type = 'triangle'; osc.frequency.setValueAtTime(250, now);
+                    osc.frequency.exponentialRampToValueAtTime(550, now + 0.08);
+                    gain.gain.setValueAtTime(0.15, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+                    osc.start(now); osc.stop(now + 0.08);
+                } else if (type === 'critical') {
+                    osc.type = 'sawtooth'; osc.frequency.setValueAtTime(100, now);
+                    osc.frequency.linearRampToValueAtTime(900, now + 0.3);
+                    gain.gain.setValueAtTime(0.3, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+                    osc.start(now); osc.stop(now + 0.3);
+                } else if (type === 'gameover') {
+                    osc.type = 'sawtooth'; osc.frequency.setValueAtTime(180, now);
+                    osc.frequency.linearRampToValueAtTime(60, now + 0.6);
+                    gain.gain.setValueAtTime(0.3, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+                    osc.start(now); osc.stop(now + 0.6);
+                } else if (type === 'clear') {
+                    osc.type = 'sine';
+                    [523.25, 659.25, 783.99, 1046.50].forEach((f, i) => {
+                        const o = audioCtx.createOscillator(); const g = audioCtx.createGain();
+                        o.connect(g); g.connect(audioCtx.destination); o.frequency.setValueAtTime(f, now + i*0.08);
+                        g.gain.setValueAtTime(0.1, now + i*0.08); g.gain.exponentialRampToValueAtTime(0.001, now + i*0.08 + 0.3);
+                        o.start(now + i*0.08); o.stop(now + i*0.08 + 0.3);
+                    });
+                }
+            } catch(e) { console.log(e); }
+        }
+
+        const jobCries = {
+            '戦士': ["オラァッ！", "デリャァッ！", "トドメだッ！"],
+            '魔法使い': ["砕け散れ…", "消え失せろ。", "…フッ。"],
+            '遊び人': ["え～いっ♪", "とぉっ！", "キャハハ！"],
+            '盗賊': ["そこだッ！", "遅いぜ！", "いただき！"],
+            '海賊': ["野郎ども突撃ィ！", "海の藻屑となれ！", "ヨーホー！"],
+            'ギャンブラー': ["イチかバチか！", "張った張った！", "俺の勝ちだな。"]
+        };
+
+        const jobBaseStats = {
+            '戦士': { str: 35, def: 30, mag: 5, spd: 10, tec: 15, luk: 5 },
+            '魔法使い': { str: 5, def: 10, mag: 40, spd: 15, tec: 25, luk: 5 },
+            '遊び人': { str: 5, def: 5, mag: 5, spd: 5, tec: 5, luk: 5 },
+            '盗賊': { str: 15, def: 10, mag: 5, spd: 40, tec: 20, luk: 10 },
+            '海賊': { str: 25, def: 20, mag: 5, spd: 20, tec: 15, luk: 15 },
+            'ギャンブラー': { str: 10, def: 10, mag: 10, spd: 10, tec: 10, luk: 50 }
+        };
+
+        const correctStats = { str: 30, def: 30, mag: 30, spd: 30, tec: 30, luk: 5 };
+
+        // 課金・永続データ関連の変数
+        let diamonds = 0;
+        let isPremium = false;
+        let hasStatBoost = false;
+        let hasGatePass = false;
+        let hasContinuedThisFloor = false; // 1つの階層でコンティニューできるのは1回まで
+
+        let myJob = "";
+        let points = 100;
+        let currentStats = { str: 0, def: 0, mag: 0, spd: 0, tec: 0, luk: 0 };
+        let addedStats = { str: 0, def: 0, mag: 0, spd: 0, tec: 0, luk: 0 };
+        let currentFloor = 1;
+        let currentTurn = 1;
+        let mySkills = ["通常攻撃", "防御", "ジャンプ"];
+        let mainActiveTab = 'shop';
+        let comboCount = 0;
+        let isTensionMax = false;
+        let currentEnemy = null;
+
+        const newSkillsPool = { 
+            1: "対空撃ち", 2: "魔法バリア", 3: "全力回避", 4: "精神集中",
+            10: "カウンター", 20: "聖なる祈り", 35: "心眼防御", 50: "次元超越斬"
+        };
+        
+        const enemyFixedData = {
+            1: { name: "スライム", pattern: { 1: "通常攻撃", 2: "防御" }, maxTurn: 2 },
+            2: { name: "大コウモリ", pattern: { 1: "対空撃ち", 2: "通常攻撃" }, maxTurn: 2 },
+            3: { name: "見習い魔術師", pattern: { 1: "防御", 2: "魔法バリア", 3: "通常攻撃" }, maxTurn: 3 },
+            4: { name: "ゴブリン歩兵", pattern: { 1: "通常攻撃", 2: "全力回避" }, maxTurn: 2 },
+            5: { name: "魔界の番犬", pattern: { 1: "精神集中", 2: "防御" }, maxTurn: 2 }
+        };
+
+        const exPrefix = ["凶暴な", "地獄の", "クリスタル", "シャドウ", "古代の", "覚醒せし", "消滅の", "虚無の", "音速の", "煉獄の"];
+        const exSuffix = ["オーク", "デーモン", "ゴーレム", "ワイバーン", "アサシン", "ウィザード", "ドラゴン", "ミニオン", "スピリット", "ファントム"];
+        
+        function generateEnemy(floor) {
+            initAudio();
+            if (floor <= 5) return enemyFixedData[floor];
+            if (floor === 100) return { name: "100階層目の守護神", pattern: { 1: "防御" }, maxTurn: 1 };
+            
+            const pre = exPrefix[Math.floor(Math.random() * exPrefix.length)];
+            const suf = exSuffix[Math.floor(Math.random() * exSuffix.length)];
+            const maxTurn = 2 + Math.floor(Math.random() * 2) + (floor > 40 ? 1 : 0);
+            const pattern = {};
+            
+            const validSkills = mySkills.filter(s => !["終焉の黙示録アポカリプス", "オメガ・ギガ・フレア", "神殺しの絶対正義剣"].includes(s));
+            for (let t = 1; t <= maxTurn; t++) {
+                pattern[t] = validSkills[Math.floor(Math.random() * validSkills.length)];
+            }
+            return { name: `${pre}${suf} (Lv.${floor})`, pattern, maxTurn };
+        }
+
+        let collectionData = { normal: {}, hidden: {} };
+        for(let i=1; i<=100; i++) {
+            collectionData.normal[i] = { unlocked: false, name: `No.${String(i).padStart(3,'0')}` };
+            collectionData.hidden[i] = { unlocked: false, name: `裏No.${String(i).padStart(3,'0')}` };
+        }
+        collectionData.normal[1].name = "No.001 最初の一歩";
+        collectionData.normal[2].name = "No.002 豪運の呪い";
+        collectionData.normal[5].name = "No.005 最強のニート";
+        collectionData.normal[6].name = "No.006 無駄な努力";
+        collectionData.hidden[1].name = "裏No.001 一般人";
+        collectionData.hidden[2].name = "裏No.002 筋肉至上主義";
+        collectionData.hidden[3].name = "裏No.003 引き算不可";
+        collectionData.hidden[4].name = "裏No.004 世界のバグ";
+
+        function shakeScreen(isHyper = false) {
+            const body = document.getElementById("main-body");
+            body.classList.remove("apply-shake", "apply-hyper-shake");
+            void body.offsetWidth;
+            body.classList.add(isHyper ? "apply-hyper-shake" : "apply-shake");
+        }
+
+        function getJobCry() {
+            const cries = jobCries[myJob] || ["…"];
+            return cries[Math.floor(Math.random() * cries.length)];
+        }
+
+        // セーブ・ロード処理（課金データ含む）
+        function loadSavedData() {
+            // 通貨・パスデータのロード
+            diamonds = parseInt(localStorage.getItem("rpg_diamonds")) || 0;
+            isPremium = localStorage.getItem("rpg_premium") === "true";
+            hasStatBoost = localStorage.getItem("rpg_stat_boost") === "true";
+            hasGatePass = localStorage.getItem("rpg_gate_pass") === "true";
+            updateCurrencyUI();
+
+            const fameList = JSON.parse(localStorage.getItem("rpg_fame_list")) || [];
+            document.getElementById("fame-list").innerHTML = fameList.length === 0 ? "（まだ達成者は存在しません）" :
+                fameList.map(item => `<div class="fame-item">👤 <b>${item.name}</b> <span style="float:right; font-size:12px; color:#aaa;">${item.date}</span></div>`).join("");
+
+            const savedCol = JSON.parse(localStorage.getItem("rpg_collection_data"));
+            if(savedCol) {
+                for(let k in savedCol.normal) if(collectionData.normal[k]) collectionData.normal[k].unlocked = savedCol.normal[k];
+                for(let k in savedCol.hidden) if(collectionData.hidden[k]) collectionData.hidden[k].unlocked = savedCol.hidden[k];
+            }
+            updateCollectionUI();
+
+            const savedProgress = JSON.parse(localStorage.getItem("rpg_live_progress"));
+            if (savedProgress) {
+                document.getElementById("resume-floor").innerText = savedProgress.currentFloor;
+                document.getElementById("resume-area").style.display = "block";
+            } else {
+                document.getElementById("resume-area").style.display = "none";
+            }
+        }
+
+        function updateCurrencyUI() {
+            document.getElementById("global-diamonds").innerText = diamonds;
+            const statusDiv = document.getElementById("premium-status");
+            if (isPremium) {
+                statusDiv.innerHTML = `<span class="premium-badge">👑 PREMIUM ACCT</span>`;
+            } else {
+                statusDiv.innerHTML = `<span style="color: #888;">通常アカウント</span>`;
+            }
+            localStorage.setItem("rpg_diamonds", diamonds);
+            localStorage.setItem("rpg_premium", isPremium);
+            localStorage.setItem("rpg_stat_boost", hasStatBoost);
+            localStorage.setItem("rpg_gate_pass", hasGatePass);
+        }
+
+        // 【新規】ショップ機能（疑似決済）
+        function buyDiamonds() {
+            playSE('clear');
+            diamonds += 50;
+            alert("💎 暗黒ダイヤ50個を購入しました！(疑似決済のため無料です)");
+            updateCurrencyUI();
+        }
+
+        function buyPremium() {
+            if(isPremium) { alert("既にプレミアムパスに加入しています。"); return; }
+            playSE('clear');
+            isPremium = true;
+            diamonds += 100;
+            alert("👑 プレミアムパスを購入しました！\n・広告が永続でスキップされます\n・ボーナスとしてダイヤ100個付与！");
+            updateCurrencyUI();
+        }
+
+        function buyItem(type) {
+            playSE('click');
+            if (type === 'boost') {
+                if(hasStatBoost) { alert("既に有効化されています。"); return; }
+                if(diamonds < 10) { alert("💎 暗黒ダイヤが不足しています。"); return; }
+                diamonds -= 10; hasStatBoost = true;
+                alert("🔥 初期ポイント+50ブーストが有効化されました！(次の冒険から適用)");
+            } else if (type === 'pass') {
+                if(hasGatePass) { alert("既に所持しています。"); return; }
+                if(diamonds < 50) { alert("💎 暗黒ダイヤが不足しています。"); return; }
+                diamonds -= 50; hasGatePass = true;
+                alert("🎫 守護神の裏口パスを購入しました！\n100階層目の守護神の判定を1つパスできます。");
+            }
+            updateCurrencyUI();
+        }
+
+        function saveGameProgress() {
+            const progress = { myJob, currentFloor, currentTurn, currentStats, addedStats, mySkills, comboCount, isTensionMax, currentEnemy, hasContinuedThisFloor };
+            localStorage.setItem("rpg_live_progress", JSON.stringify(progress));
+        }
+
+        function resumeGame() {
+            initAudio();
+            const savedProgress = JSON.parse(localStorage.getItem("rpg_live_progress"));
+            if (!savedProgress) return;
+            myJob = savedProgress.myJob;
+            currentFloor = savedProgress.currentFloor;
+            currentTurn = savedProgress.currentTurn;
+            currentStats = savedProgress.currentStats;
+            addedStats = savedProgress.addedStats;
+            mySkills = savedProgress.mySkills;
+            comboCount = savedProgress.comboCount || 0;
+            isTensionMax = savedProgress.isTensionMax || false;
+            currentEnemy = savedProgress.currentEnemy || generateEnemy(currentFloor);
+            hasContinuedThisFloor = savedProgress.hasContinuedThisFloor || false;
+            
+            document.getElementById("job-screen").style.display = "none";
+            document.getElementById("game-screen").style.display = "block";
+            document.getElementById("log-display").innerHTML = `<div>⏳ 前回の続き（第 ${currentFloor} 階層）から再開した。</div>`;
+            updateUI();
+        }
+
+        function clearGameProgress() {
+            localStorage.removeItem("rpg_live_progress");
+            document.getElementById("resume-area").style.display = "none";
+        }
+
+        function unlockCollection(type, id) {
+            if(collectionData[type] && collectionData[type][id] && !collectionData[type][id].unlocked) {
+                collectionData[type][id].unlocked = true;
+                let saved = JSON.parse(localStorage.getItem("rpg_collection_data")) || {normal:{}, hidden:{}};
+                saved[type][id] = true;
+                localStorage.setItem("rpg_collection_data", JSON.stringify(saved));
+                updateCollectionUI();
+            }
+        }
+
+        function getCollectionCount() {
+            let count = 0;
+            for(let i=1; i<=100; i++) {
+                if(collectionData.normal[i].unlocked) count++;
+                if(collectionData.hidden[i].unlocked) count++;
+            }
+            return count;
+        }
+
+        function updateCollectionUI() {
+            let count = getCollectionCount();
+            const container = document.getElementById("collection-container");
+            container.innerHTML = "";
+            for(let i=1; i<=100; i++) {
+                let item = collectionData[mainActiveTab === 'hidden' ? 'hidden' : 'normal'][i];
+                if(!item) continue;
+                let div = document.createElement("div");
+                div.className = `col-item ${item.unlocked ? 'unlocked' : ''} ${mainActiveTab==='hidden'&&item.unlocked?'is-hidden':''}`;
+                div.innerText = item.unlocked ? item.name : `???`;
+                container.appendChild(div);
+            }
+            document.getElementById("col-count").innerText = count;
+        }
+
+        function switchMainTab(tab) {
+            playSE('click');
+            mainActiveTab = tab;
+            document.getElementById("tab-shop").className = `tab-btn ${tab==='shop'?'active':''}`;
+            document.getElementById("tab-normal").className = `tab-btn ${tab==='normal'?'active':''}`;
+            document.getElementById("tab-hidden").className = `tab-btn ${tab==='hidden'?'active':''}`;
+            
+            if (tab === 'shop') {
+                document.getElementById("shop-panel").style.display = "grid";
+                document.getElementById("collection-panel").style.display = "none";
+            } else {
+                document.getElementById("shop-panel").style.display = "none";
+                document.getElementById("collection-panel").style.display = "block";
+                updateCollectionUI();
+            }
+        }
+
+        function selectJob(jobName) {
+            initAudio();
+            playSE('click');
+            myJob = jobName; 
+            
+            // 【課金効果適用】初期ポイントブースト
+            points = hasStatBoost ? 150 : 100;
+            
+            document.getElementById("selected-job-name").innerText = myJob;
+            const base = jobBaseStats[myJob];
+            for (let key in base) {
+                currentStats[key] = base[key]; addedStats[key] = 0;
+                document.getElementById(`val-${key}`).innerText = currentStats[key];
+            }
+            document.getElementById("rem-points").innerText = points;
+            document.getElementById("start-btn").disabled = true;
+            document.getElementById("job-screen").style.display = "none";
+            document.getElementById("setup-screen").style.display = "block";
+        }
+
+        function backToJob() {
+            playSE('click');
+            document.getElementById("job-screen").style.display = "block";
+            document.getElementById("setup-screen").style.display = "none";
+        }
+
+        function changeStat(statName, amount) {
+            playSE('click');
+            if (amount > 0 && points >= amount) { addedStats[statName] += amount; currentStats[statName] += amount; points -= amount; }
+            else if (amount < 0 && addedStats[statName] >= Math.abs(amount)) { addedStats[statName] += amount; currentStats[statName] += amount; points -= amount; }
+            document.getElementById(`val-${statName}`).innerText = currentStats[statName];
+            document.getElementById("rem-points").innerText = points;
+            document.getElementById("start-btn").disabled = (points !== 0);
+        }
+
+        function startGame() {
+            playSE('click');
+            if(myJob === '戦士' && addedStats['str'] === 100) unlockCollection('hidden', 2);
+            if(myJob === 'ギャンブラー' && currentStats['luk'] === 100) unlockCollection('hidden', 4);
+            document.getElementById("setup-screen").style.display = "none";
+            document.getElementById("game-screen").style.display = "block";
+            document.getElementById("log-display").innerHTML = `【${myJob}】として100階層の塔へ突入した。`;
+            comboCount = 0;
+            isTensionMax = false;
+            hasContinuedThisFloor = false;
+            currentEnemy = generateEnemy(currentFloor);
+            saveGameProgress();
+            updateUI();
+        }
+
+        function updateUI() {
+            const progressPercent = Math.min(100, Math.max(1, (currentFloor / 100) * 100));
+            document.getElementById("progress-bar").style.width = `${progressPercent}%`;
+
+            document.getElementById("floor-display").innerText = `第 ${currentFloor} 階層`;
+            document.getElementById("enemy-display").innerText = `敵: ${currentEnemy.name}`;
+            document.getElementById("turn-display").innerText = `ターン: ${currentTurn}`;
+            
+            const comboDiv = document.getElementById("combo-display");
+            if (comboCount > 0) {
+                comboDiv.innerText = `🔥 ${comboCount}コンボ ${isTensionMax ? '【テンションMAX：一撃40%】' : ''}`;
+            } else {
+                comboDiv.innerText = "";
+            }
+
+            const buttonContainer = document.getElementById("skill-buttons");
+            buttonContainer.innerHTML = "";
+            mySkills.forEach(skill => {
+                const btn = document.createElement("button");
+                btn.innerText = skill;
+                btn.onclick = () => selectSkill(skill);
+                buttonContainer.appendChild(btn);
+            });
+        }
+
+        function addLog(text) {
+            const logDisplay = document.getElementById("log-display");
+            logDisplay.innerHTML += `<div>${text}</div>`;
+            logDisplay.scrollTop = logDisplay.scrollHeight;
+        }
+
+        function selectSkill(chosenSkill) {
+            const logDisplay = document.getElementById("log-display");
+            logDisplay.innerHTML += `<div>${currentTurn}T：<span class="log-cry">「${getJobCry()}」</span>【${chosenSkill}】！</div>`;
+            logDisplay.scrollTop = logDisplay.scrollHeight;
+
+            if (["終焉の黙示録アポカリプス", "オメガ・ギガ・フレア", "神殺しの絶対正義剣"].includes(chosenSkill)) { unlockCollection('normal', 6); }
+
+            const killChance = isTensionMax ? 0.40 : 0.20;
+            if (Math.random() < killChance) {
+                playSE('critical');
+                addLog(`<span class="hyper-text">⚡⚡ ハイパー一撃必殺が炸裂！！！ ⚡⚡</span>敵を瞬殺した！`);
+                shakeScreen(true);
+                comboCount++;
+                if (comboCount >= 3) isTensionMax = true;
+                floorClear();
+                return;
+            }
+
+            shakeScreen(false);
+
+            if (chosenSkill === currentEnemy.pattern[currentTurn]) {
+                playSE('hit');
+                comboCount++;
+                if (comboCount >= 3) isTensionMax = true;
+
+                if (currentTurn >= currentEnemy.maxTurn) { floorClear(); } 
+                else { currentTurn++; saveGameProgress(); updateUI(); }
+            } else {
+                if(currentFloor === 1 && currentTurn === 1) unlockCollection('normal', 1);
+                gameOver(`敵の攻撃パターンに対応できなかった…`);
+            }
+        }
+
+        function floorClear() {
+            addLog(`★敵を突破！`);
+            
+            // 敵撃破時にたまにダイヤがドロップする（微小な無課金救済）
+            if (Math.random() < 0.3) {
+                diamonds += 1;
+                updateCurrencyUI();
+                addLog(`<span style="color:#ffa502;">💎 敵が暗黒ダイヤを1個落とした！</span>`);
+            }
+            
+            // 100階層（守護神）の合格判定
+            if (currentFloor === 100) {
+                addLog(`📢守護神「検分する…」`);
+                let isJobCorrect = (myJob === '遊び人');
+                let isStatsCorrect = Object.keys(correctStats).every(k => currentStats[k] === correctStats[k]);
+                
+                // 【課金効果適用】裏口パスがあれば、どちらか片方のミスを許容
+                if (hasGatePass) {
+                    addLog(`<span style="color:#ffa502;">🎫 課金アイテム「守護神の裏口パス」が光を放っている！</span>`);
+                    if (!isJobCorrect) { isJobCorrect = true; addLog(`📢守護神「…が、裏口パスがあるな。職業は不問としよう」`); }
+                    else if (!isStatsCorrect) { isStatsCorrect = true; addLog(`📢守護神「…が、裏口パスがあるな。ステータスの歪みは目をつぶろう」`); }
+                    // 使用したので消費
+                    hasGatePass = false;
+                    localStorage.setItem("rpg_gate_pass", false);
+                }
+
+                if (isJobCorrect && isStatsCorrect) {
+                    clearGameProgress();
+                    playSE('clear');
+                    document.getElementById("game-screen").style.display = "none";
+                    document.getElementById("clear-screen").style.display = "block";
+                } else {
+                    if (!isJobCorrect) { addLog(`❌「己の強さに溺れた者に扉は開かれん」`); unlockCollection('hidden', 3); } 
+                    else { addLog(`❌「能力のバランスが美しくない」`); }
+                    gameOver("守護神に「不合格」を言い渡された。");
+                }
+                return;
+            }
+            if (myJob === '遊び人' && currentFloor === 5) unlockCollection('normal', 5);
+            
+            if (currentFloor === 5) {
+                document.getElementById("action-area").style.display = "none";
+                document.getElementById("chest-area").style.display = "block";
+                saveGameProgress();
+                return;
+            }
+            proceedToNextFloor();
+        }
+
+        function openChest() {
+            playSE('click');
+            const uselessSkills = ["終焉の黙示録アポカリプス", "オメガ・ギガ・フレア", "神殺しの絶対正義剣"];
+            const rSkill = uselessSkills[Math.floor(Math.random() * uselessSkills.length)];
+            mySkills.push(rSkill);
+            addLog(`<span style="color: #ff9f43; font-weight: bold;">🎁【${rSkill}】を修得！（クリアに全く無意味）</span>`);
+            document.getElementById("chest-area").style.display = "none";
+            document.getElementById("action-area").style.display = "block";
+            proceedToNextFloor();
+        }
+
+        function proceedToNextFloor() {
+            if (newSkillsPool[currentFloor]) {
+                mySkills.push(newSkillsPool[currentFloor]);
+                addLog(`✨新しい技【${newSkillsPool[currentFloor]}】を修得！`);
+            }
+            currentFloor++; 
+            currentTurn = 1; 
+            hasContinuedThisFloor = false; // 次の階層へ行ったのでコンティニュー権復活
+            currentEnemy = generateEnemy(currentFloor);
+            saveGameProgress(); 
+            updateUI();
+        }
+
+        function registerFame() {
+            const nameInput = document.getElementById("player-name").value.trim();
+            const name = nameInput === "" ? "課金コンプの覇者" : nameInput;
+            const today = new Date();
+            const dateStr = `${today.getFullYear()}/${today.getMonth() + 1}/${today.getDate()}`;
+            const fameList = JSON.parse(localStorage.getItem("rpg_fame_list")) || [];
+            fameList.push({ name, date: dateStr });
+            localStorage.setItem("rpg_fame_list", JSON.stringify(fameList));
+            alert(`栄光の殿堂に刻まれました！`);
+            location.reload();
+        }
+
+        function gameOver(reason) {
+            shakeScreen(true);
+            playSE('gameover');
+            
+            comboCount = 0;
+            isTensionMax = false;
+
+            let rankTag = "";
+            if (currentFloor === 1) { rankTag = "門前払い"; }
+            else if (currentFloor <= 10) { rankTag = "期待の新人"; }
+            else if (currentFloor <= 50) { rankTag = "中堅の"; }
+            else { rankTag = "あと一歩の天才"; }
+
+            const totalUnlocked = getCollectionCount();
+            const percent = ((totalUnlocked / 200) * 100).toFixed(1);
+
+            // 【新規】この階層でまだコンティニューしていなければ、ボタンを有効化
+            const btnAd = document.getElementById("btn-ad-continue");
+            if (hasContinuedThisFloor) {
+                btnAd.disabled = true;
+                btnAd.innerText = "❌ この階層ではこれ以上復活できない";
+            } else {
+                btnAd.disabled = false;
+                btnAd.innerHTML = isPremium ? "👑 プレミアム特典：即座に復活する" : "📺 広告を見て復活する <span style='font-size: 11px; display: block; color: #dfffee;'>(この階層の最初から再開・1回のみ)</span>";
+            }
+
+            setTimeout(() => {
+                document.getElementById("game-screen").style.display = "none";
+                document.getElementById("go-floor-display").innerText = currentFloor;
+                document.getElementById("go-rank-display").innerText = `あなたは、「${rankTag}の勇者」だ！`;
+                document.getElementById("go-col-count").innerText = totalUnlocked;
+                document.getElementById("go-col-percent").innerText = percent;
+                document.getElementById("go-reason-display").innerText = reason;
+                document.getElementById("gameover-screen").style.display = "flex";
+            }, 1000);
+        }
+
+        // 【新規】動画広告コンティニュー機能
+        function watchAdContinue() {
+            playSE('click');
+            document.getElementById("gameover-screen").style.display = "none";
+
+            // プレミアムパス所持なら広告を完全スキップ
+            if (isPremium) {
+                executeContinue();
+                return;
+            }
+
+            // 通常アカウントは5秒の動画広告カウントダウン
+            const modal = document.getElementById("ad-modal");
+            const timerDiv = document.getElementById("ad-timer");
+            modal.style.display = "flex";
+            
+            let timeLeft = 5;
+            timerDiv.innerText = timeLeft;
+            
+            const interval = setInterval(() => {
+                timeLeft--;
+                timerDiv.innerText = timeLeft;
+                if (timeLeft <= 0) {
+                    clearInterval(interval);
+                    modal.style.display = "none";
+                    executeContinue();
+                }
+            }, 1000);
+        }
+
+        function executeContinue() {
+            playSE('clear');
+            currentTurn = 1;
+            hasContinuedThisFloor = true; // この階層でのコンティニュー権利を消費
+            saveGameProgress();
+            
+            document.getElementById("game-screen").style.display = "block";
+            document.getElementById("log-display").innerHTML += `<div style="color: #2ed573; font-weight: bold;">💚 広告（またはパス）の力で復活した！(第 ${currentFloor} 階層 1ターン目から再開)</div>`;
+            updateUI();
+        }
+
+        function respawn() {
+            clearGameProgress();
+            location.reload();
+        }
+
+        window.onload = loadSavedData;
+    </script>
+</body>
+</html>
