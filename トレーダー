@@ -1,0 +1,191 @@
+import React, { useState, useEffect } from 'react';
+
+// ローソク足のデータ型
+interface Candle {
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  type: 'yang' | 'yin'; // 陽線か陰線か
+  comment: string;
+}
+
+export const DowProtocolEngine: React.FC = () => {
+  // --- 1. 資金・リスク管理のステータス ---
+  const [balance, setBalance] = useState<number>(1000000); // 初期資金100万円
+  const [riskPercent, setRiskPercent] = useState<number>(1); // リスク1%固定
+  const [disciplineScore, setDisciplineScore] = useState<number>(100); // 規律純度
+  const [currentPosition, setCurrentPosition] = useState<{ type: 'LONG' | 'SHORT', entryPrice: number, size: number, sl: number } | null>(null);
+
+  // --- 2. ローソク足の歴史データ（2022年ドル円レンジ局面） ---
+  const initialCandles: Candle[] = [
+    { open: 134.50, high: 134.80, low: 134.40, close: 134.80, type: 'yang', comment: "大陽線：強烈な買いが入り、ショートの損切りを巻き込む" },
+    { open: 134.80, high: 135.20, low: 134.70, close: 135.20, type: 'yang', comment: "大陽線：上昇トレンドが加速。最高値を更新" },
+    { open: 135.20, high: 135.50, low: 135.10, close: 135.15, type: 'yin', comment: "上ヒゲ陰線コマ足：急に上値が重くなり、利確売りに押される" },
+    { open: 135.15, high: 135.30, low: 134.90, close: 135.05, type: 'yin', comment: "下ヒゲ陰線：売りが先行するも、下位足のサポートで買い支えられる" },
+    { open: 135.05, high: 135.25, low: 134.95, close: 135.10, type: 'yang', comment: "コマ足陽線：実体が真横に並び始める。エネルギーの凝縮" },
+  ];
+
+  const [visibleCandles, setVisibleCandles] = useState<Candle[]>(initialCandles);
+  const [currentPrice, setCurrentPrice] = useState<number>(135.10);
+  const [showAssist, setShowAssist] = useState<boolean>(false);
+  const [assistCount, setAssistCount] = useState<number>(3);
+  const [logMessage, setLogMessage] = useState<string>("市場は膠着状態（レンジ）。次の1本の出方を待つのがセオリーだが…？");
+
+  // 防衛ライン（ダウ理論上の押し安値）
+  const defenseLine = 134.20;
+
+  // --- 3. ロジック：1時間進む（保留） ---
+  const handleNextHour = () => {
+    // 次に生成されるローソク足のシナリオ（ここでは例として、レンジを下にブレイクするフリをして防衛ラインまで落ちる「ダマシ」を発生させる）
+    const nextCandle: Candle = {
+      open: 135.10,
+      high: 135.15,
+      low: 134.30,
+      close: 134.40,
+      type: 'yin',
+      comment: "大陰線：一気にレンジを下抜け。初心者のパニック売りを誘うが、まだ防衛ラインは割っていない。"
+    };
+
+    setVisibleCandles([...visibleCandles, nextCandle]);
+    setCurrentPrice(nextCandle.close);
+
+    // ポジションを持っていた場合の損切り/利確判定
+    if (currentPosition) {
+      if (nextCandle.low <= currentPosition.sl) {
+        const loss = balance * (riskPercent / 100);
+        setBalance(prev => prev - loss);
+        setLogMessage(`🚨 損切り発生！ 予測した防衛ライン手前でカット。損失は資金の正確に ${riskPercent}%（-${loss.toLocaleString()}円）に抑えられました。ナイスコントロール。`);
+        setCurrentPosition(null);
+      }
+    } else {
+      setLogMessage("⚡ 1時間進めました。ローソク足が大陰線を形成。安値へ急接近していますが、プロの防衛ライン（134.20）の実体ブレイクはまだです。");
+    }
+  };
+
+  // --- 4. ロジック：エントリー（資金管理の自動ロット計算） ---
+  const handleEntry = (direction: 'LONG' | 'SHORT') => {
+    if (currentPosition) {
+      setLogMessage("すでにポジションを保有しています。無駄なナンピンは億への道を閉ざします。");
+      return;
+    }
+
+    // 損切り幅の計算 (現在地から防衛ラインまでの距離 + バッファ)
+    const slPrice = direction === 'LONG' ? defenseLine - 0.10 : currentPrice + 0.50;
+    const pipsAtRisk = Math.abs(currentPrice - slPrice);
+
+    // 億トレーダーのロット計算式
+    // 許容損失額 = 口座残高 * リスク許容度(%)
+    const allowedLossAmount = balance * (riskPercent / 100);
+    // ロット数（1ロット=10万通貨、1pips=1000円の場合の簡易計算）
+    const positionSize = allowedLossAmount / (pipsAtRisk * 1000);
+
+    setCurrentPosition({
+      type: direction,
+      entryPrice: currentPrice,
+      size: positionSize,
+      sl: slPrice
+    });
+
+    setDisciplineScore(prev => Math.max(0, prev - (direction === 'SHORT' ? 20 : 5))); // 逆張りの場合は規律スコアを下げる
+
+    setLogMessage(`▶️ ${direction} エントリー執行。残高の${riskPercent}%（${allowedLossAmount.toLocaleString()}円）をリスクに晒し、自動で【${positionSize.toFixed(2)} ロット】を算出・発注しました。`);
+  };
+
+  return (
+    <div className="p-6 max-w-md mx-auto bg-slate-900 text-slate-100 rounded-2xl shadow-2xl font-mono">
+      {/* 最上部：ステータスバー */}
+      <div className="flex justify-between items-center border-b border-slate-700 pb-3 mb-4 text-xs">
+        <div>階級: <span className="text-yellow-400 font-bold">{balance > 1000000 ? 'Rank A (億の卵)' : 'Rank B (規律派)'}</span></div>
+        <div>資産: <span className="text-green-400 font-bold">{balance.toLocaleString()} 円</span></div>
+        <div>規律純度: <span className="text-blue-400 font-bold">{disciplineScore}%</span></div>
+      </div>
+
+      {/* 中央：アスキー・ローソク足エリア（CSSモック） */}
+      <div className="bg-slate-950 p-4 rounded-xl mb-4 h-64 flex flex-col justify-end border border-slate-800 relative overflow-hidden">
+        <div className="absolute top-2 left-2 text-[10px] text-slate-500">USD/JPY - 1時間足 (H1)</div>
+        
+        {/* プロのアシスト線描画エフェクト */}
+        {showAssist && (
+          <div className="absolute left-0 right-0 border-b border-dashed border-cyan-500 z-10" style={{bottom: '30%'}}>
+            <span className="bg-cyan-950 text-cyan-400 text-[9px] px-1 rounded absolute right-2 -top-2">プロの防衛ライン (押し安値): {defenseLine}</span>
+          </div>
+        )}
+
+        {/* ローソク足の並びの視覚化 */}
+        <div className="flex items-end justify-center space-x-3 h-40">
+          {visibleCandles.map((candle, idx) => (
+            <div key={idx} className="flex flex-col items-center group relative cursor-pointer">
+              {/* 上ヒゲ */}
+              <div className={`w-[2px] bg-${candle.type === 'yang' ? 'red-500' : 'green-500'}`} style={{ height: `${(candle.high - Math.max(candle.open, candle.close)) * 100}px` }}></div>
+              {/* 実体 */}
+              <div className={`w-4 border ${candle.type === 'yang' ? 'bg-red-900 border-red-500 text-red-400' : 'bg-green-900 border-green-500 text-green-400'}`} 
+                   style={{ height: `${Math.max(10, Math.abs(candle.open - candle.close) * 200)}px` }}>
+              </div>
+              {/* 下ヒゲ */}
+              <div className={`w-[2px] bg-${candle.type === 'yang' ? 'red-500' : 'green-500'}`} style={{ height: `${(Math.min(candle.open, candle.close) - candle.low) * 100}px` }}></div>
+              
+              {/* ホバー時のローソク足解説ポップアップ */}
+              <div className="absolute bottom-full mb-2 hidden group-hover:block bg-slate-800 text-slate-200 text-[10px] p-2 rounded-md w-32 z-20 shadow-lg border border-slate-600">
+                {candle.comment}
+              </div>
+            </div>
+          ))}
+        </div>
+        
+        <div className="text-right text-xs mt-2 text-slate-400">現在値: <span className="text-white text-sm font-bold">{currentPrice.toFixed(2)}</span></div>
+      </div>
+
+      {/* リアルタイム・ログ解説 */}
+      <div className="bg-slate-800 p-3 rounded-lg text-xs mb-4 min-h-[60px] border-l-4 border-yellow-500 text-slate-300">
+        {logMessage}
+      </div>
+
+      {/* 下部：コントロールパネル */}
+      <div className="space-y-4">
+        {/* 複利・リスク管理スライダー */}
+        <div className="bg-slate-950 p-3 rounded-xl border border-slate-800">
+          <div className="flex justify-between text-xs mb-1 text-slate-400">
+            <span>1トレードのリスク許容度</span>
+            <span className="text-red-400 font-bold">{riskPercent} %</span>
+          </div>
+          <input 
+            type="range" min="0.5" max="5" step="0.5" 
+            value={riskPercent} 
+            onChange={(e) => setRiskPercent(parseFloat(e.target.value))}
+            className="w-full accent-red-500 bg-slate-800 h-1 rounded-lg"
+          />
+        </div>
+
+        {/* アクションボタン群 */}
+        <div className="grid grid-cols-2 gap-2">
+          <button onClick={() => handleEntry('LONG')} className="bg-red-600 hover:bg-red-500 text-white font-bold py-3 px-4 rounded-xl text-sm transition-colors active:scale-95 shadow-md">
+            買い (LONG)
+          </button>
+          <button onClick={() => handleEntry('SHORT')} className="bg-green-600 hover:bg-green-500 text-white font-bold py-3 px-4 rounded-xl text-sm transition-colors active:scale-95 shadow-md">
+            売り (SHORT)
+          </button>
+        </div>
+
+        <button onClick={handleNextHour} className="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-4 px-4 rounded-xl text-base transition-all active:scale-[0.98] shadow-lg border-b-4 border-blue-800">
+          ⚡ 1時間進む / 保留
+        </button>
+
+        <button 
+          onClick={() => {
+            if (assistCount > 0 && !showAssist) {
+              setShowAssist(true);
+              setAssistCount(prev => prev - 1);
+              setLogMessage("👁️ プロのアシスト脳同調：『現在地は強烈な大陽線の後の揉み合い圏内。ダウ理論上、防衛ライン(134.20)を明確に下抜けるまでは上目線維持。ただし、この位置での成行買いは損切り幅が広すぎる。プロなら1時間足が下ヒゲでレンジ底を試すか、上限を実体で抜けるまで100%【保留】を連打する局面。』");
+            } else if (showAssist) {
+              setShowAssist(false);
+            }
+          }} 
+          className={`w-full py-2 px-4 rounded-xl text-xs font-bold border transition-colors ${showAssist ? 'bg-cyan-950 text-cyan-400 border-cyan-500' : 'bg-slate-950 text-slate-400 border-slate-800 hover:bg-slate-800'}`}
+        >
+          {showAssist ? "👁️ アシストを閉じる" : `👁️ プロの脳内 (スカウター発動) [残り ${assistCount}回]`}
+        </button>
+      </div>
+    </div>
+  );
+};
